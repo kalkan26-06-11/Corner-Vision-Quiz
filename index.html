@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>コーナーキューブ透視練習クイズ</title>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; font-family: sans-serif; background: #f0f0f0; margin: 0; padding: 20px; box-sizing: border-box; }
+        .container { width: 100%; max-width: 500px; display: flex; flex-direction: column; align-items: center; }
+        .main-title { font-size: 1.4em; font-weight: bold; margin-bottom: 15px; color: #333; text-align: center; }
+        .mode-menu { margin-bottom: 15px; font-weight: bold; } /* モード用追加 */
+        .checkbox-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
+        .color-btn { width: 40px; height: 40px; border: 4px solid #ccc; cursor: pointer; border-radius: 6px; display: flex; justify-content: center; align-items: center; }
+        .color-btn input { display: none; }
+        .color-btn.checked { border-color: #333; }
+        .color-btn.checked::after { content: '✔'; font-size: 18px; font-weight: bold; color: #333; }
+        
+        /* キューブ表示エリアの調整 */
+        .stage { width: 200px; height: 200px; perspective: 800px; display: flex; justify-content: center; align-items: center; margin: 30px 0; }
+        .cube { width: 150px; height: 150px; position: relative; transform-style: preserve-3d; transform: rotateX(60deg) rotateZ(45deg); }
+        .face { position: absolute; width: 150px; height: 150px; display: grid; grid-template-columns: repeat(3, 1fr); border: 4px solid #000; box-sizing: border-box; background: rgba(255,255,255,0.1); }
+        .cell { border: 1px solid #000; background: #333; }
+        .top { transform: rotateX(0deg) translateZ(75px); }
+        .front { transform: rotateX(-90deg) translateZ(75px); }
+        .right { transform: rotateY(90deg) translateZ(75px); }
+        
+        .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 320px; margin-top: 10px; }
+        
+        #slotBtns { 
+            display: grid; 
+            grid-template-areas: 
+                ". BL ." 
+                "FL none BR" 
+                ". FR ."; 
+            gap: 10px; 
+            margin: 1px 0 1px 0; 
+        }
+        button { padding: 10px; min-width: 70px; min-height: 40px; font-weight: bold; cursor: pointer; border: 2px solid #333; border-radius: 4px; font-size: 14px; }
+        .btn-BL { grid-area: BL; } .btn-BR { grid-area: BR; }
+        .btn-FL { grid-area: FL; } .btn-FR { grid-area: FR; }
+        .btn-none { grid-area: none; }
+        .error-msg { grid-column: span 3; padding: 15px; background: #ffe6e6; border: 2px solid #ff9999; text-align: center; border-radius:6px; font-weight: bold; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-title">コーナーキューブ透視練習クイズ</div>
+        <div class="mode-menu">
+            <label><input type="radio" name="gameMode" value="colorOnly" checked> 色のみ</label>
+            <label><input type="radio" name="gameMode" value="full"> 色とスロット</label>
+        </div>
+        <div class="checkbox-group" id="crossMenu">
+            <label class="color-btn checked" style="background-color:#fff;"><input type="checkbox" name="cross" value="白" checked></label>
+            <label class="color-btn" style="background-color:#ff0;"><input type="checkbox" name="cross" value="黄"></label>
+            <label class="color-btn" style="background-color:#0f0;"><input type="checkbox" name="cross" value="緑"></label>
+            <label class="color-btn" style="background-color:#00f;"><input type="checkbox" name="cross" value="青"></label>
+            <label class="color-btn" style="background-color:#f00;"><input type="checkbox" name="cross" value="赤"></label>
+            <label class="color-btn" style="background-color:#f90;"><input type="checkbox" name="cross" value="橙"></label>
+        </div>
+        <div id="stats" style="margin: 10px 0; font-weight: bold; padding: 10px; border: 1px solid #ccc; border-radius: 5px;">正解: 0 | 不正解: 0 | 正答率: 0%</div>
+        <h2 id="q" style="font-size: 1.1em; text-align: center; margin: 10px 0;"></h2>
+        <div class="stage"><div class="cube" id="cube"></div></div>
+        <div class="buttons" id="btns"></div>
+        <div id="slotBtns"></div>
+        <div id="skipArea" style="margin-top: 20px; width: 100%; text-align: center;"></div>
+    </div>
+
+    <script>
+        const C = { 白: '#fff', 黄: '#ff0', 青: '#00f', 緑: '#0f0', 赤: '#f00', 橙: '#f90' };
+        const pairMap = { '白': '黄', '黄': '白', '緑': '青', '青': '緑', '赤': '橙', '橙': '赤' };
+        const sideOrders = { '白': ['緑', '赤', '青', '橙'], '黄': ['緑', '橙', '青', '赤'], '緑': ['白', '橙', '黄', '赤'], '青': ['白', '赤', '黄', '橙'], '赤': ['白', '緑', '黄', '青'], '橙': ['白', '青', '黄', '緑'] };
+        const validCorners = [];
+        Object.keys(sideOrders).forEach(u => { sideOrders[u].forEach((f, i) => { validCorners.push({ U: u, F: f, R: sideOrders[u][(i + 1) % 4], L: sideOrders[u][(i + 3) % 4], B: sideOrders[u][(i + 2) % 4], D: pairMap[u] }); }); });
+
+        function getSlotRequirements(U, F) {
+            const R = sideOrders[U][(sideOrders[U].indexOf(F) + 1) % 4], L = sideOrders[U][(sideOrders[U].indexOf(F) + 3) % 4], B = sideOrders[U][(sideOrders[U].indexOf(F) + 2) % 4], D = pairMap[U];
+            return { FR: [F, R, D].sort().join(','), FL: [F, L, D].sort().join(','), BR: [B, R, D].sort().join(','), BL: [B, L, D].sort().join(',') };
+        }
+        function checkSlot(vC, req, U_view) { if(vC.includes(U_view)) return "該当無し"; const t = vC.sort().join(','); for(let s in req) if(req[s] === t) return s; return "該当無し"; }
+
+        let cC = 0, wC = 0, cS = "";
+        function updateStats() { document.getElementById('stats').innerText = `正解: ${cC} | 不正解: ${wC} | 正答率: ${cC+wC === 0 ? 0 : Math.round(cC/(cC+wC)*100)}%`; }
+        function createFace(data) { let html = ''; for(let i=0; i<9; i++) html += `<div class="cell" style="background:${data[i] || '#333'}"></div>`; return html; }
+
+        function start() {
+            const sel = Array.from(document.querySelectorAll('input[name="cross"]:checked')).map(el => el.value);
+            const mode = document.querySelector('input[name="gameMode"]:checked').value;
+            if(sel.length === 0) return;
+            const cCol = sel[Math.floor(Math.random()*sel.length)], Uv = pairMap[cCol], Fv = sideOrders[Uv][Math.floor(Math.random()*4)], id = ['UFL','URB','FRD'][Math.floor(Math.random()*3)], p = validCorners[Math.floor(Math.random()*validCorners.length)];
+            let pC, hC; if(id==='UFL'){ hC=p.L; pC={U:p.U, F:p.F, L:hC}; } else if(id==='URB'){ hC=p.B; pC={U:p.U, R:p.R, B:hC}; } else { hC=p.D; pC={F:p.F, R:p.R, D:hC}; }
+            cS = checkSlot(id==='UFL'?[pC.U, pC.F, pC.L]:(id==='URB'?[pC.U, pC.R, pC.B]:[pC.F, pC.R, pC.D]), getSlotRequirements(Uv, Fv), Uv);
+            
+            document.getElementById('q').innerText = (mode === 'colorOnly') ? `見えない面の色は？` : `見えない面の色と入るべきスロットはどこ？`;
+            
+            const state = { U:{}, F:{}, R:{} };
+            state.U[4] = C[Uv]; state.F[4] = state.F[7] = C[Fv]; state.R[4] = state.R[5] = C[sideOrders[Uv][(sideOrders[Uv].indexOf(Fv)+1)%4]];
+            const pos = { UFL:{U:6, F:0}, URB:{U:2, R:0}, FRD:{F:8, R:8} };
+            Object.keys(pos[id]).forEach(f => state[f][pos[id][f]] = C[pC[f] || '白']);
+            document.getElementById('cube').innerHTML = `<div class="face top">${createFace(state.U)}</div><div class="face front">${createFace(state.F)}</div><div class="face right">${createFace(state.R)}</div>`;
+            
+            const btns = document.getElementById('btns'), sBtns = document.getElementById('slotBtns'); btns.innerHTML = ''; sBtns.innerHTML = '';
+            Object.keys(C).forEach(jp => {
+                const b = document.createElement('button'); b.style.backgroundColor = C[jp];
+                b.onclick = () => {
+                    if(jp === hC) {
+                        if(mode === 'colorOnly') { cC++; updateStats(); start(); }
+                        else {
+                            btns.innerHTML = '';
+                            [{n:'BL',c:'btn-BL'},{n:'BR',c:'btn-BR'},{n:'FL',c:'btn-FL'},{n:'FR',c:'btn-FR'},{n:'該当無し',c:'btn-none'}].forEach(s => {
+                                const sb = document.createElement('button'); sb.innerText = s.n; sb.className = s.c;
+                                sb.onclick = () => {
+                                    if(s.n === cS) { cC++; updateStats(); start(); } else { wC++; updateStats(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC} でスロットは ${cS} でした。<br><button onclick="start()">次へ</button></div>`; sBtns.innerHTML = ''; }
+                                };
+                                sBtns.appendChild(sb);
+                            });
+                        }
+                    } else { wC++; updateStats(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC}${mode === 'full' ? ' でスロットは '+cS : ''} でした。<br><button onclick="start()">次へ</button></div>`; }
+                };
+                btns.appendChild(b);
+            });
+            document.getElementById('skipArea').innerHTML = `<button onclick="start()" style="width:100%; max-width: 320px; padding: 15px;">次の問題へスキップ</button>`;
+        }
+        document.querySelectorAll('.color-btn').forEach(l => l.addEventListener('click', (e) => {
+            const input = l.querySelector('input'); input.checked = !input.checked; l.classList.toggle('checked', input.checked);
+            if(document.querySelectorAll('input[name="cross"]:checked').length > 0) start();
+        }));
+        document.querySelectorAll('input[name="gameMode"]').forEach(r => r.addEventListener('change', start));
+        updateStats(); start();
+    </script>
+</body>
+</html>
