@@ -8,22 +8,38 @@
         body { display: flex; flex-direction: column; align-items: center; font-family: sans-serif; background: #f0f0f0; margin: 0; padding: 20px; box-sizing: border-box; }
         .container { width: 100%; max-width: 500px; display: flex; flex-direction: column; align-items: center; }
         .main-title { font-size: 1.4em; font-weight: bold; margin-bottom: 15px; color: #333; text-align: center; }
-        .mode-menu { margin-bottom: 15px; font-weight: bold; } /* モード用追加 */
+        .mode-menu { margin-bottom: 15px; font-weight: bold; }
         .checkbox-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
-        .color-btn { width: 40px; height: 40px; border: 4px solid #ccc; cursor: pointer; border-radius: 6px; display: flex; justify-content: center; align-items: center; }
+        .color-btn { width: 30px; height: 30px; border: 4px solid #ccc; cursor: pointer; border-radius: 6px; display: flex; justify-content: center; align-items: center; }
         .color-btn input { display: none; }
         .color-btn.checked { border-color: #333; }
         .color-btn.checked::after { content: '✔'; font-size: 18px; font-weight: bold; color: #333; }
         
-        /* キューブ表示エリアの調整 */
-        .stage { width: 200px; height: 200px; perspective: 800px; display: flex; justify-content: center; align-items: center; margin: 30px 0; }
+        .stage { width: 240px; height: 240px; perspective: 800px; display: flex; justify-content: center; align-items: center; margin: 15px 0; position: relative; }
         .cube { width: 150px; height: 150px; position: relative; transform-style: preserve-3d; transform: rotateX(60deg) rotateZ(45deg); }
         .face { position: absolute; width: 150px; height: 150px; display: grid; grid-template-columns: repeat(3, 1fr); border: 4px solid #000; box-sizing: border-box; background: rgba(255,255,255,0.1); }
-        .cell { border: 1px solid #000; background: #333; }
+        .cell { border: 2px solid #000; background: #333; box-sizing: border-box; }
+        
         .top { transform: rotateX(0deg) translateZ(75px); }
         .front { transform: rotateX(-90deg) translateZ(75px); }
         .right { transform: rotateY(90deg) translateZ(75px); }
+        .left { transform: rotateY(-90deg) translateZ(75px); }
+        .back { transform: rotateY(180deg) translateZ(75px); }
+        .down { transform: rotateX(90deg) translateZ(75px); }
         
+        .corner-arrow {
+            position: absolute;
+            font-size: 28px;
+            font-weight: bold;
+            color: #000;
+            display: none;
+            z-index: 10;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        .arrow-UFL { top: 9px; left: 5px; transform: rotate(45deg); }
+        .arrow-URB { top: 12px; right: 2px; transform: rotate(135deg); }
+        .arrow-FRD { bottom: -30px; right: 76px; transform: rotate(-135deg); }
+
         .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 320px; margin-top: 10px; }
         
         #slotBtns { 
@@ -52,21 +68,59 @@
 <body>
     <div class="container">
         <div class="main-title">コーナーキューブ透視練習クイズ</div>
-        <div class="mode-menu">
-            <label><input type="radio" name="gameMode" value="colorOnly" checked> 色のみ</label>
-            <label><input type="radio" name="gameMode" value="full"> 色とスロット</label>
+                  <!-- ▼ 横幅いっぱいに広げたアコーディオン形式の設定メニュー ▼ -->
+        <details style="width: 100%; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 6px; background: #fff; padding: 8px 12px; box-sizing: border-box;">
+            <summary style="font-weight: bold; font-size: 0.95em; cursor: pointer; padding: 5px 0; outline: none;">⚙️ 設定メニュー</summary>
+            
+            <div style="display: flex; flex-direction: column; align-items: flex-start; margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px; width: 100%; box-sizing: border-box;">
+                <div class="mode-menu" style="font-size: 0.9em; margin-top: 0; margin-bottom: 10px; text-align: left; white-space: nowrap; overflow-x: auto; width: 100%;">
+                    出題範囲:
+                    <label><input type="radio" name="gameMode" value="colorOnly" checked> 色のみ</label>
+                    <label><input type="radio" name="gameMode" value="full"> 色とスロット</label>
+                </div>
+                <div class="mode-menu" style="font-size: 0.9em; margin-top: 0; margin-bottom: 10px; text-align: left; white-space: nowrap; overflow-x: auto; width: 100%;">
+                    出題場所:
+                    <label><input type="radio" name="targetPosMode" value="random3" checked> ランダム</label>
+                    <label><input type="radio" name="targetPosMode" value="UFL"> UFL</label>
+                    <label><input type="radio" name="targetPosMode" value="URB"> URB</label>
+                    <label><input type="radio" name="targetPosMode" value="FRD"> FRD</label>
+                </div>
+                <div class="mode-menu" style="font-size: 0.9em; margin-top: 0; margin-bottom: 10px; text-align: left; white-space: nowrap; overflow-x: auto; width: 100%;">
+                    表示モード:
+                    <label><input type="radio" name="displayMode" value="targetOnly" checked> 出題パーツのみ</label>
+                    <label><input type="radio" name="displayMode" value="all"> 全て表示</label>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0; white-space: nowrap; overflow-x: auto; width: 100%;">
+                    <span style="font-weight: bold; font-size: 0.9em; flex-shrink: 0;">クロス色:</span>
+                    <div class="checkbox-group" id="crossMenu" style="margin-bottom: 0;">
+                        <label class="color-btn checked" style="background-color:#fff;"><input type="checkbox" name="cross" value="白" checked></label>
+                        <label class="color-btn" style="background-color:#ff0;"><input type="checkbox" name="cross" value="黄"></label>
+                        <label class="color-btn" style="background-color:#0f0;"><input type="checkbox" name="cross" value="緑"></label>
+                        <label class="color-btn" style="background-color:#00f;"><input type="checkbox" name="cross" value="青"></label>
+                        <label class="color-btn" style="background-color:#f00;"><input type="checkbox" name="cross" value="赤"></label>
+                        <label class="color-btn" style="background-color:#f90;"><input type="checkbox" name="cross" value="橙"></label>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <div class="stats-container" style="display: flex; gap: 8px; align-items: center; margin: 10px 0; width: 100%; max-width: 360px; box-sizing: border-box;">
+         <div id="stats" style="flex-grow: 1; font-weight: bold; padding: 10px 4px; border: 1px solid #ccc; border-radius: 5px; text-align: center; font-size: 15px; white-space: nowrap;">正解: 0 | 不正解: 0 | 正答率: 0%</div>
+         <button onclick="resetStats()" style="padding: 10px 12px; min-height: 41px; font-size: 13px; white-space: nowrap;">リセット</button>
         </div>
-        <div class="checkbox-group" id="crossMenu">
-            <label class="color-btn checked" style="background-color:#fff;"><input type="checkbox" name="cross" value="白" checked></label>
-            <label class="color-btn" style="background-color:#ff0;"><input type="checkbox" name="cross" value="黄"></label>
-            <label class="color-btn" style="background-color:#0f0;"><input type="checkbox" name="cross" value="緑"></label>
-            <label class="color-btn" style="background-color:#00f;"><input type="checkbox" name="cross" value="青"></label>
-            <label class="color-btn" style="background-color:#f00;"><input type="checkbox" name="cross" value="赤"></label>
-            <label class="color-btn" style="background-color:#f90;"><input type="checkbox" name="cross" value="橙"></label>
-        </div>
-        <div id="stats" style="margin: 10px 0; font-weight: bold; padding: 10px; border: 1px solid #ccc; border-radius: 5px;">正解: 0 | 不正解: 0 | 正答率: 0%</div>
+
         <h2 id="q" style="font-size: 1.1em; text-align: center; margin: 10px 0;"></h2>
-        <div class="stage"><div class="cube" id="cube"></div></div>
+        
+        <div class="stage">
+            <div class="cube" id="cube">
+                <div class="face top"></div><div class="face front"></div><div class="face right"></div>
+                <div class="face left"></div><div class="face back"></div><div class="face down"></div>
+            </div>
+            <div class="corner-arrow arrow-UFL" id="arrowUFL">➔</div>
+            <div class="corner-arrow arrow-URB" id="arrowURB">➔</div>
+            <div class="corner-arrow arrow-FRD" id="arrowFRD">➔</div>
+        </div>
+
         <div class="buttons" id="btns"></div>
         <div id="slotBtns"></div>
         <div id="skipArea" style="margin-top: 20px; width: 100%; text-align: center;"></div>
@@ -85,54 +139,304 @@
         }
         function checkSlot(vC, req, U_view) { if(vC.includes(U_view)) return "該当無し"; const t = vC.sort().join(','); for(let s in req) if(req[s] === t) return s; return "該当無し"; }
 
+        function getPairKey(c1, c2) { return [c1, c2].sort().join(','); }
+        function isValidEdgePair(c1, c2, Dv) {
+            if (c1 === c2) return false;
+            if (pairMap[c1] === c2) return false;
+            if (c1 === Dv || c2 === Dv) return false;
+            return true;
+        }
+
+        // ① コーナーパーツの定義（色だけの情報を持つ8つのパーツ）
+        const masterCorners = [
+            ['白', '橙', '青'],
+            ['白', '青', '赤'],
+            ['白', '赤', '緑'],
+            ['白', '緑', '橙'],
+            ['黄', '橙', '青'],
+            ['黄', '青', '赤'],
+            ['黄', '赤', '緑'],
+            ['黄', '緑', '橙']
+        ];
+
+        // ② コーナーパーツが配置される位置の定義
+        const positionDefs = {
+            UFL: { faces: { U: 6, F: 0, L: 2 }, baseFace: 'U' },
+            URB: { faces: { U: 2, R: 0, B: 8 }, baseFace: 'U' },
+            FRD: { faces: { F: 8, R: 8, D: 0 }, baseFace: 'F' },
+            UFR: { faces: { U: 8, F: 2, R: 6 }, baseFace: 'U' },
+            ULB: { faces: { U: 0, L: 0, B: 2 }, baseFace: 'U' },
+            FLD: { faces: { F: 6, L: 8, D: 6 }, baseFace: 'F' },
+            RBD: { faces: { R: 2, B: 6, D: 2 }, baseFace: 'R' }
+        };
+
         let cC = 0, wC = 0, cS = "";
-        function updateStats() { document.getElementById('stats').innerText = `正解: ${cC} | 不正解: ${wC} | 正答率: ${cC+wC === 0 ? 0 : Math.round(cC/(cC+wC)*100)}%`; }
+        function updateStats() { 
+          const rate = cC+wC === 0 ? 0 : Math.round(cC/(cC+wC)*100);
+          document.getElementById('stats').innerText = `正解: ${cC} | 不正解: ${wC} | 正答率: ${rate}%`; 
+       }
+       // 設定と統計を localStorage に保存する関数
+function saveSettings() {
+    const settings = {
+        gameMode: document.querySelector('input[name="gameMode"]:checked').value,
+        targetPosMode: document.querySelector('input[name="targetPosMode"]:checked').value,
+        displayMode: document.querySelector('input[name="displayMode"]:checked').value,
+        cross: Array.from(document.querySelectorAll('input[name="cross"]:checked')).map(el => el.value),
+        cC: cC,
+        wC: wC
+    };
+    localStorage.setItem('cubeQuizSettings', JSON.stringify(settings));
+}
+
+// 保存された設定と統計を読み込む関数
+function loadSettings() {
+    const saved = localStorage.getItem('cubeQuizSettings');
+    if (!saved) return;
+    try {
+        const settings = JSON.parse(saved);
+        
+        // 出題範囲
+        if (settings.gameMode) {
+            const el = document.querySelector(`input[name="gameMode"][value="${settings.gameMode}"]`);
+            if (el) el.checked = true;
+        }
+        // 出題場所
+        if (settings.targetPosMode) {
+            const el = document.querySelector(`input[name="targetPosMode"][value="${settings.targetPosMode}"]`);
+            if (el) el.checked = true;
+        }
+        // 表示モード
+        if (settings.displayMode) {
+            const el = document.querySelector(`input[name="displayMode"][value="${settings.displayMode}"]`);
+            if (el) el.checked = true;
+        }
+        // クロス色
+        if (settings.cross && Array.isArray(settings.cross)) {
+            document.querySelectorAll('input[name="cross"]').forEach(input => {
+                const isChecked = settings.cross.includes(input.value);
+                input.checked = isChecked;
+                const label = input.closest('.color-btn');
+                if (label) label.classList.toggle('checked', isChecked);
+            });
+        }
+        // カウント
+        if (typeof settings.cC === 'number') cC = settings.cC;
+        if (typeof settings.wC === 'number') wC = settings.wC;
+    } catch (e) {
+        console.error('設定の読み込みに失敗しました', e);
+    }
+}
+
+        // カウントをリセットする関数
+        function resetStats() {
+         cC = 0;
+         wC = 0;
+         updateStats();
+         saveSettings();
+        }
+
         function createFace(data) { let html = ''; for(let i=0; i<9; i++) html += `<div class="cell" style="background:${data[i] || '#333'}"></div>`; return html; }
 
         function start() {
             const sel = Array.from(document.querySelectorAll('input[name="cross"]:checked')).map(el => el.value);
             const mode = document.querySelector('input[name="gameMode"]:checked').value;
             if(sel.length === 0) return;
-            const cCol = sel[Math.floor(Math.random()*sel.length)], Uv = pairMap[cCol], Fv = sideOrders[Uv][Math.floor(Math.random()*4)], id = ['UFL','URB','FRD'][Math.floor(Math.random()*3)], p = validCorners[Math.floor(Math.random()*validCorners.length)];
+            const cCol = sel[Math.floor(Math.random()*sel.length)], Uv = pairMap[cCol], Fv = sideOrders[Uv][Math.floor(Math.random()*4)];
+            
+            // 出題場所の決定ロジック
+            const posMode = document.querySelector('input[name="targetPosMode"]:checked').value;
+            let id = (posMode === 'random3') ? ['UFL', 'URB', 'FRD'][Math.floor(Math.random() * 3)] : posMode;
+
+            const p = validCorners[Math.floor(Math.random()*validCorners.length)];
             let pC, hC; if(id==='UFL'){ hC=p.L; pC={U:p.U, F:p.F, L:hC}; } else if(id==='URB'){ hC=p.B; pC={U:p.U, R:p.R, B:hC}; } else { hC=p.D; pC={F:p.F, R:p.R, D:hC}; }
             cS = checkSlot(id==='UFL'?[pC.U, pC.F, pC.L]:(id==='URB'?[pC.U, pC.R, pC.B]:[pC.F, pC.R, pC.D]), getSlotRequirements(Uv, Fv), Uv);
             
             document.getElementById('q').innerText = (mode === 'colorOnly') ? `見えない面の色は？` : `見えない面の色と入るべきスロットはどこ？`;
             
-            const state = { U:{}, F:{}, R:{} };
+            document.querySelectorAll('.corner-arrow').forEach(el => el.style.display = 'none');
+            const targetArrow = document.getElementById(`arrow${id}`);
+            if (targetArrow) targetArrow.style.display = 'block';
+
+            const state = { U:{}, F:{}, R:{}, L:{}, B:{}, D:{} };
             state.U[4] = C[Uv]; state.F[4] = state.F[7] = C[Fv]; state.R[4] = state.R[5] = C[sideOrders[Uv][(sideOrders[Uv].indexOf(Fv)+1)%4]];
-            const pos = { UFL:{U:6, F:0}, URB:{U:2, R:0}, FRD:{F:8, R:8} };
-            Object.keys(pos[id]).forEach(f => state[f][pos[id][f]] = C[pC[f] || '白']);
-            document.getElementById('cube').innerHTML = `<div class="face top">${createFace(state.U)}</div><div class="face front">${createFace(state.F)}</div><div class="face right">${createFace(state.R)}</div>`;
+
+            // ③ 出題されたコーナーパーツの3色を取得
+            const targetColors = Object.values(pC);
+
+            // ④ 8つのパーツのうち、取得された3色を含むコーナーパーツを除外
+            // 7つのコーナーパーツの場所のうち、取得された場所を除外
+            const availableCorners = masterCorners.filter(corner => {
+                return !targetColors.every(c => corner.includes(c));
+            });
+            const availablePositions = ['UFL', 'URB', 'FRD', 'UFR', 'ULB', 'FLD', 'RBD'].filter(pos => pos !== id);
+
+            // ⑤ UFL、URB、FRDのうち出題されなかった2ヶ所、UFR、ULB、FLD、RBDの順にランダムに選ばれたコーナーパーツを配置
+            const unselectedTarget = ['UFL', 'URB', 'FRD'].filter(x => x !== id);
+            const otherPositions = ['UFR', 'ULB', 'FLD', 'RBD'];
+            const targetPositions = [...unselectedTarget, ...otherPositions];
+
+            // まず出題されたコーナーを配置
+            const targetDef = positionDefs[id];
+            Object.keys(targetDef.faces).forEach(fn => {
+                state[fn][targetDef.faces[fn]] = C[pC[fn]];
+            });
+
+            // 表示モードの取得
+            const displayMode = document.querySelector('input[name="displayMode"]:checked').value;
+
+            // ⑥・⑦・⑧ 「全て表示」のときだけ残りのコーナーを配置・着色する
+            if (displayMode === 'all') {
+                targetPositions.forEach(pos => {
+                    const pIdx = Math.floor(Math.random() * availableCorners.length);
+                    const chosenColors = availableCorners.splice(pIdx, 1)[0];
+
+                    const def = positionDefs[pos];
+                    const baseF = def.baseFace;
+                    
+                    const baseColor = chosenColors[Math.floor(Math.random() * chosenColors.length)];
+                    const otherColors = chosenColors.filter(c => c !== baseColor);
+                    
+                    state[baseF][def.faces[baseF]] = C[baseColor];
+                    
+                    const validMatch = validCorners.find(vc => {
+                        const matchFaceColor = vc[baseF];
+                        if (matchFaceColor !== baseColor) return false;
+                        const facesInDef = Object.keys(def.faces);
+                        return facesInDef.every(f => {
+                            if (f === baseF) return true;
+                            return otherColors.includes(vc[f]);
+                        });
+                    });
+
+                    if (validMatch) {
+                        Object.keys(def.faces).forEach(f => {
+                            if (f !== baseF) {
+                                state[f][def.faces[f]] = C[validMatch[f]];
+                            }
+                        });
+                    } else {
+                        const subFaces = Object.keys(def.faces).filter(f => f !== baseF);
+                        subFaces.forEach((sf, idx) => {
+                            state[sf][def.faces[sf]] = C[otherColors[idx]];
+                        });
+                    }
+                });
+            }
+
+                        // ==========================================
+            // エッジの配色・配置ロジック（全て表示のときのみ実行）
+            // ==========================================
+            if (displayMode === 'all') {
+                const edgePositions = ['UF', 'UR', 'FR', 'UL', 'UB', 'FL', 'RB'];
+                const linkedEdgePos = ['UF', 'UR', 'FR'][Math.floor(Math.random() * 3)];
+                const assignedEdges = {};
+                const usedPairs = new Set();
+
+                const Dv = pairMap[Uv];
+                const allColors = ['白', '黄', '緑', '青', '赤', '橙'];
+                const nonDColors = allColors.filter(col => col !== Dv);
+
+                const cornerSideColors = targetColors.filter(col => col !== Uv && col !== Dv);
+                assignedEdges[linkedEdgePos] = cornerSideColors.length === 2 ? cornerSideColors : [Fv, sideOrders[Uv][(sideOrders[Uv].indexOf(Fv)+1)%4]];
+                usedPairs.add(getPairKey(assignedEdges[linkedEdgePos][0], assignedEdges[linkedEdgePos][1]));
+
+                const remainingEdgePositions = edgePositions.filter(pos => pos !== linkedEdgePos);
+
+                remainingEdgePositions.forEach(pos => {
+                    let pair;
+                    while (true) {
+                        const c1 = nonDColors[Math.floor(Math.random() * nonDColors.length)];
+                        const validC2Colors = nonDColors.filter(col => isValidEdgePair(c1, col, Dv));
+                        if (validC2Colors.length === 0) continue;
+                        const c2 = validC2Colors[Math.floor(Math.random() * validC2Colors.length)];
+                        
+                        const pairKey = getPairKey(c1, c2);
+                        if (!usedPairs.has(pairKey)) {
+                            pair = [c1, c2];
+                            usedPairs.add(pairKey);
+                            break;
+                        }
+                    }
+                    assignedEdges[pos] = pair;
+                });
+
+                const edgeCellMap = {
+                    UF: { U: 7, F: 1 },
+                    UR: { U: 5, R: 3 },
+                    FR: { F: 5, R: 7 },
+                    UL: { U: 3 },
+                    UB: { U: 1 },
+                    FL: { F: 3 },
+                    RB: { R: 1 }
+                };
+
+                edgePositions.forEach(pos => {
+                    const colors = assignedEdges[pos];
+                    const mapping = edgeCellMap[pos];
+                    const keys = Object.keys(mapping);
+                    
+                    if (keys.length === 1) {
+                        state[keys[0]][mapping[keys[0]]] = C[colors[0]];
+                    } else {
+                        state[keys[0]][mapping[keys[0]]] = C[colors[0]];
+                        state[keys[1]][mapping[keys[1]]] = C[colors[1]];
+                    }
+                });
+            }
+            // ==========================================
+
+            document.getElementById('cube').innerHTML = `
+                <div class="face top">${createFace(state.U)}</div>
+                <div class="face front">${createFace(state.F)}</div>
+                <div class="face right">${createFace(state.R)}</div>
+                <div class="face left">${createFace(state.L)}</div>
+                <div class="face back">${createFace(state.B)}</div>
+                <div class="face down">${createFace(state.D)}</div>
+            `;
             
             const btns = document.getElementById('btns'), sBtns = document.getElementById('slotBtns'); btns.innerHTML = ''; sBtns.innerHTML = '';
             Object.keys(C).forEach(jp => {
                 const b = document.createElement('button'); b.style.backgroundColor = C[jp];
                 b.onclick = () => {
                     if(jp === hC) {
-                        if(mode === 'colorOnly') { cC++; updateStats(); start(); }
+                        if(mode === 'colorOnly') { cC++; updateStats();
+                     saveSettings();
+                     start(); }
                         else {
                             btns.innerHTML = '';
                             [{n:'BL',c:'btn-BL'},{n:'BR',c:'btn-BR'},{n:'FL',c:'btn-FL'},{n:'FR',c:'btn-FR'},{n:'該当無し',c:'btn-none'}].forEach(s => {
                                 const sb = document.createElement('button'); sb.innerText = s.n; sb.className = s.c;
                                 sb.onclick = () => {
-                                    if(s.n === cS) { cC++; updateStats(); start(); } else { wC++; updateStats(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC} でスロットは ${cS} でした。<br><button onclick="start()">次へ</button></div>`; sBtns.innerHTML = ''; }
+                                    if(s.n === cS) { cC++; updateStats();
+                     saveSettings();
+                     start(); } else { wC++; updateStats();saveSettings(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC} でスロットは ${cS} でした。<br><button onclick="start()">次へ</button></div>`; sBtns.innerHTML = ''; }
                                 };
                                 sBtns.appendChild(sb);
                             });
                         }
-                    } else { wC++; updateStats(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC}${mode === 'full' ? ' でスロットは '+cS : ''} でした。<br><button onclick="start()">次へ</button></div>`; }
+                    } else { wC++; updateStats();saveSettings(); btns.innerHTML = `<div class="error-msg">不正解！ 正解は ${hC}${mode === 'full' ? ' でスロットは '+cS : ''} でした。<br><button onclick="start()">次へ</button></div>`; }
                 };
                 btns.appendChild(b);
             });
             document.getElementById('skipArea').innerHTML = `<button onclick="start()" style="width:100%; max-width: 320px; padding: 15px;">次の問題へスキップ</button>`;
         }
+                // 最初に保存データをロードする
+        loadSettings();
+
         document.querySelectorAll('.color-btn').forEach(l => l.addEventListener('click', (e) => {
             const input = l.querySelector('input'); input.checked = !input.checked; l.classList.toggle('checked', input.checked);
-            if(document.querySelectorAll('input[name="cross"]:checked').length > 0) start();
+            if(document.querySelectorAll('input[name="cross"]:checked').length > 0) {
+                saveSettings();
+                start();
+            }
         }));
-        document.querySelectorAll('input[name="gameMode"]').forEach(r => r.addEventListener('change', start));
-        updateStats(); start();
+        
+        document.querySelectorAll('input[name="gameMode"]').forEach(r => r.addEventListener('change', () => { saveSettings(); start(); }));
+        document.querySelectorAll('input[name="targetPosMode"]').forEach(r => r.addEventListener('change', () => { saveSettings(); start(); }));
+        document.querySelectorAll('input[name="displayMode"]').forEach(r => r.addEventListener('change', () => { saveSettings(); start(); }));
+        
+        updateStats(); 
+        start();
     </script>
 </body>
 </html>
